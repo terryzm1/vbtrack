@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>VBTrack</title><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="app-bar">
+    <label class="button dropzone" id="dropzone">Import video…<input id="video-file" type="file" accept=".mp4,.mov,.m4v,.avi,.mkv,.webm" aria-label="Upload video"></label>
+    <button id="select-court" type="button" disabled>Select court</button>
+    <button id="analyze" class="primary" disabled>Find clips</button>
+    <button id="cancel" hidden>Cancel analysis</button>
+    <span id="state-badge" class="badge" role="status">Idle</span>
+    <button id="open-settings" type="button" aria-haspopup="dialog">Settings</button>
+  </header>
+  <main id="review">
+      <div id="error" class="error" role="alert" hidden></div>
+      <div id="activity" class="activity" aria-live="polite" hidden><div><strong id="activity-label">Processing</strong><span id="activity-count"></span></div><progress id="progress" max="100"></progress></div>
+    <div class="monitor">
+        <div class="card preview-card">
+          <div class="card-heading"><h2 id="filename" class="file-label">Preview</h2><span id="frame-status" class="muted">No source</span></div>
+          <div class="preview-surface" id="preview-surface"><canvas id="preview" aria-label="Video frame preview. Select court to mark four corners." hidden></canvas><div id="empty-preview">Import a video to begin</div></div>
+          <div id="court-tools" class="court-tools" hidden>
+            <strong id="corner-prompt" role="status">Click the near-left corner</strong>
+            <button id="reset-corners">Reset</button><button id="save-court" class="primary" disabled>Use court</button><button id="cancel-court">Cancel</button>
+          </div>
+          <div class="playback"><button id="play" class="secondary" disabled>Play</button><button id="previous" class="icon-button" aria-label="Previous frame" disabled>←</button><input id="seek" type="range" min="0" max="0" value="0" aria-label="Video position" disabled><button id="next" class="icon-button" aria-label="Next frame" disabled>→</button><label class="frame-input">Frame <input id="frame-index" type="number" min="0" value="0" aria-label="Frame number" disabled></label><button id="go-frame" class="secondary" disabled>Go</button></div>
+        </div>
+        <div class="metadata"><span id="meta-resolution">Resolution —</span><span id="meta-fps">Frame rate —</span><span id="meta-duration">Duration —</span><span id="meta-frames">Frames —</span></div>
+        <section class="clip-panel" aria-label="Rally clip review">
+          <div class="clip-toolbar">
+            <h2>Clips <span id="clip-count" class="muted"></span></h2>
+            <select id="review-filter" aria-label="Filter clips"><option value="all">All clips</option><option value="flagged">Needs review</option></select>
+            <button id="previous-flag" aria-label="Previous flagged clip" title="Previous flagged clip" disabled>‹</button>
+            <button id="next-flag" aria-label="Next flagged clip" title="Next flagged clip" disabled>›</button>
+            <span class="toolbar-spacer"></span>
+            <button id="full-source" type="button" disabled>Full source</button>
+            <button id="add-clip" disabled>Add clip</button>
+            <button id="save-clips" disabled>Save</button>
+            <button id="export-clips" class="primary" disabled>Export selected</button>
+          </div>
+          <div class="clip-status"><span id="clip-range">Full source</span><span id="review-status" role="status" aria-live="polite"></span></div>
+          <p id="clips-empty" class="hint">Run Find clips to propose intervals.</p>
+          <div class="clip-table-wrap"><table id="clip-table" hidden><thead><tr><th>Keep</th><th>Clip</th><th>In (frame)</th><th>Out (excl.)</th><th>Original flags</th><th>Review</th></tr></thead><tbody id="clip-rows"></tbody></table></div>
+          <div class="clip-footer"><span id="clip-note">Silent MP4</span><div id="clip-downloads"></div><div id="downloads" class="button-row" hidden></div></div>
+        </section>
+        <details id="evaluation" class="evaluation" hidden>
+          <summary>Evaluation</summary>
+          <div class="evaluation-body">
+            <dl id="evaluation-metrics" class="evaluation-metrics" aria-live="polite"></dl>
+            <p id="evaluation-note" class="hint">Mark actual points to measure how many survive the cuts.</p>
+            <div class="evaluation-tools">
+              <label>Start frame<input id="point-start" type="number" min="0" step="1"></label>
+              <button id="point-current-start" type="button">Use current start</button>
+              <label>End frame (incl.)<input id="point-end" type="number" min="0" step="1"></label>
+              <button id="point-current-end" type="button">Use current end</button>
+              <button id="add-point" type="button">Add point</button>
+            </div>
+            <ol id="point-list" class="point-list"></ol>
+            <div class="evaluation-tools">
+              <label class="check"><input id="reference-complete" type="checkbox"> I marked every point in the source</label>
+              <button id="save-evaluation" type="button">Save evaluation</button>
+            </div>
+          </div>
+        </details>
+    </div>
+  </main>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <header class="dialog-heading"><h2 id="settings-title">Settings</h2><button id="close-settings" type="button" autofocus>Done</button></header>
+    <div id="settings-error" class="error" role="alert" hidden></div>
+    <div class="settings-content">
+      <fieldset id="setup" class="setup-section">
+        <h2>Court motion</h2>
+        <div class="input-grid">
+          <label>Motion threshold (%)<input id="motion-percent" type="number" value="8" min="0.1" max="100" step="0.1"></label>
+          <label>Bridge quiet gaps (s)<input id="bridge-seconds" type="number" value="1.5" min="0" max="30" step="0.1"></label>
+          <label>Minimum activity (s)<input id="minimum-seconds" type="number" value="1.5" min="0.2" max="120" step="0.1"></label>
+          <label>Before (s)<input id="before-seconds" type="number" value="1" min="0" max="30" step="0.1"></label>
+          <label>After (s)<input id="after-seconds" type="number" value="1" min="0" max="30" step="0.1"></label>
+        </div>
+        <label class="check"><input id="zone-trim" type="checkbox" checked> Suggest earlier endings using court zones</label>
+      </fieldset>
+        <section id="flight" class="setup-section"><h2>Flight speed calculator</h2>
+
+
+        <form id="flight-form" class="card flight-form">
+          <div class="two-columns"><fieldset><legend>Floor position beneath contact (m)</legend><div class="input-grid"><label>X<input id="start-x" type="number" step="any" required placeholder="0"></label><label>Y<input id="start-y" type="number" step="any" required placeholder="0"></label></div></fieldset><fieldset><legend>Landing position (m)</legend><div class="input-grid"><label>X<input id="end-x" type="number" step="any" required placeholder="0"></label><label>Y<input id="end-y" type="number" step="any" required placeholder="15"></label></div></fieldset></div>
+          <label>Measure flight time using<select id="timing-mode"><option value="seconds">Elapsed seconds</option><option value="frames">Hit and landing frames</option></select></label>
+          <div id="seconds-fields"><label>Flight time (seconds)<input id="seconds" type="number" step="any" min="0.000001" required placeholder="0.75"></label></div>
+          <div id="frames-fields" hidden><div class="input-grid"><label>Hit frame<input id="hit-frame" type="number" min="0" step="1" disabled></label><label>Landing frame<input id="landing-frame" type="number" min="1" step="1" disabled></label></div><div class="button-row"><button id="mark-hit" type="button" class="secondary" disabled>Use current frame as hit</button><button id="mark-landing" type="button" class="secondary" disabled>Use current frame as landing</button></div><label>Frame rate (fps)<input id="flight-fps" type="number" min="0.01" step="any" placeholder="60" disabled></label><p id="selected-frame" class="hint">Review a video to mark frames, or enter them manually.</p></div>
+          <p class="hint">Use floor coordinates in meters beneath contact and at landing. This estimates average horizontal displacement speed.</p>
+          <button type="submit" class="primary">Calculate</button>
+        </form>
+        <div id="flight-result" class="card flight-answer" hidden aria-live="polite"><label>Average horizontal speed</label><h2 id="flight-answer"></h2><p id="flight-detail" class="hint"></p><button id="flight-download" class="secondary">Download calculation JSON</button></div>
+      </section>
+      <section id="shortcut-help" class="setup-section" tabindex="-1"><h2>Keyboard shortcuts</h2>
+<dl class="shortcut-list"><dt>Space</dt><dd>Play / pause</dd><dt>← / →</dt><dd>Step 1 frame</dd><dt>Shift + ← / →</dt><dd>Step 10 frames</dd><dt>N / P</dt><dd>Next / previous clip</dd><dt>Shift + N / P</dt><dd>Next / previous flagged</dd><dt>I / O</dt><dd>Set in / out at current frame</dd><dt>R</dt><dd>Toggle reviewed</dd><dt>X</dt><dd>Keep / skip</dd><dt>Ctrl / ⌘ + S</dt><dd>Save review</dd><dt>?</dt><dd>Show shortcuts</dd></dl>
+      </section>
+    </div>
+  </dialog>
+  <script>window.APP_TOKEN="__APP_TOKEN__";</script><script src="/review.js"></script><script src="/app.js"></script>
+</body></html>
