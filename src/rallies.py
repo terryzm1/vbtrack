@@ -27,6 +27,8 @@ def validate_clips(clips, frame_count):
         ids.add(ident)
         result.append({"id": ident, "start_frame": start, "end_frame": end,
                        "selected": clip["selected"], "reviewed": reviewed})
+        if clip.get("restored") is True:
+            result[-1]["restored"] = True
     return result
 
 

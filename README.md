@@ -84,6 +84,19 @@ re-encoded with OpenCV. Original proposals and reviewed choices are stored in
 export. Download the manifest to preserve the boundaries; no clip-review history
 UI is provided after a browser refresh/server restart in this version.
 
+### Review removed footage
+
+Open **Review removed footage** to preview gaps in the current clip selection.
+Flags indicate sustained court activity, activity near the motion threshold,
+or footage immediately after a zone-based ending. These are places to check.
+Use **Show all gaps** to inspect quiet stretches as well.
+
+Preview a gap, use the playhead and **Use current start/end** (or **I/O**) to
+mark the rally, then choose **Restore as clip**. The ending frame is inclusive
+in the restore controls. Review the new clip and save or export as usual.
+To join a clipped tail to a rally already in the list, extend that clip's
+existing Out boundary. Gaps update as you adjust boundaries or keep and skip clips.
+
 ### Evaluation
 
 Open **Evaluation** after analysis to see source duration, selected clip count,

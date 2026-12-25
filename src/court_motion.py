@@ -131,6 +131,27 @@ def _masks(points, shape):
     return mask, [mask & (columns == x) & (rows == y) for y in range(2) for x in range(3)]
 
 
+def gap_evidence(frames, values, clips, frame_count, fps, settings):
+    """Store motion cues independently of the selected cut list."""
+    rate = min(fps, SAMPLE_RATE)
+    threshold = settings.motion_percent
+    court, outside = _smooth(np.asarray(values)[:, :2], rate).T
+    edges = [*map(int, frames), frame_count]
+    evidence = []
+    for low, high in _runs((court >= threshold * .75) & (outside < 20)):
+        if high - low < max(1, math.ceil(.5 * rate)):
+            continue
+        reason = "activity" if court[low:high].max() >= threshold else "near_threshold"
+        evidence.append({"start_frame": edges[low], "end_frame": edges[high], "reason": reason})
+    for clip in clips:
+        for flag in clip["review_flags"]:
+            if flag["code"] == "zone_ending":
+                start = flag["frame"] + 1
+                stop = min(frame_count, start + round((settings.after_seconds + 3) * fps))
+                evidence.append({"start_frame": start, "end_frame": stop, "reason": "zone_ending"})
+    return sorted(evidence, key=lambda cue: cue["start_frame"])
+
+
 def analyze_court(video, output, points, settings=None, fps_override=None,
                   progress_callback=None, cancel_event=None):
     points = court_points(points)
@@ -182,6 +203,7 @@ def analyze_court(video, output, points, settings=None, fps_override=None,
     proposals = {"version": 1, "method": method, "fps": fps, "frame_count": index,
                  "settings": asdict(settings), "court_points": points, "revision": 0,
                  "proposals": deepcopy(clips), "clips": clips,
+                 "gap_evidence": gap_evidence(frames, values, clips, index, fps, settings),
                  "limitations": "Motion proposals may include downtime or cut into play. Review before export."}
     output.mkdir(parents=True, exist_ok=False)
     with (output / "motion.csv").open("w", newline="") as handle:

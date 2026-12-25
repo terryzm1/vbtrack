@@ -62,6 +62,7 @@ function controls() {
   $("state-badge").classList.toggle("busy", busy);
   const ready = !busy && !selectingCourt && currentJob?.status === "complete";
   $("evaluation").querySelectorAll("input,button").forEach(control => { control.disabled = !ready; });
+  $("removed-footage").querySelectorAll("input,button").forEach(control => { control.disabled = !ready; });
   $("add-clip").disabled = !ready;
   $("save-clips").disabled = !ready;
   $("export-clips").disabled = !ready || !clipDraft.some(clip => clip.selected);
@@ -74,6 +75,7 @@ function stopPlaying() { playing = false; $("play").textContent = "Play"; }
 function clearResults() {
   currentJob = null;
   clipDraft = []; previewRange = null; activeClipId = null; reviewDirty = false;
+  $("removed-footage").open = false; $("all-gaps").checked = false;
   $("review-filter").value = "all"; renderClips();
   reference = {points: [], complete: false};
   $("point-start").value = ""; $("point-end").value = "";
@@ -242,6 +244,81 @@ function clipTime(index) {
   const fps = currentJob?.summary?.fps || video?.fps || 30;
   return `${(index / fps).toFixed(3)} s`;
 }
+const gapReasons = {
+  zone_ending: "After a zone-based cut",
+  activity: "Court activity in removed footage",
+  near_threshold: "Court motion near the threshold"
+};
+function currentGaps() {
+  return Review.removedGaps(clipDraft, currentJob.summary.frames, currentJob.gap_evidence || [], currentJob.summary.fps);
+}
+function renderGaps() {
+  const ready = currentJob?.status === "complete";
+  $("removed-footage").hidden = !ready;
+  if (!ready) return;
+  const valid = clipDraft.every(clip => Number.isInteger(clip.start_frame) && Number.isInteger(clip.end_frame) &&
+    clip.start_frame >= 0 && clip.start_frame < clip.end_frame && clip.end_frame <= currentJob.summary.frames);
+  const gaps = valid ? currentGaps() : [];
+  const flagged = gaps.filter(gap => gap.reasons.length);
+  const visible = $("all-gaps").checked ? gaps : flagged;
+  if (previewRange?.gap && !gaps.some(gap => gap.id === previewRange.id)) previewRange = null;
+  $("gap-count").textContent = `· ${flagged.length} flagged / ${gaps.length} total`;
+  $("gap-status").textContent = !valid ? "Finish editing the clip boundaries to review gaps." :
+    !gaps.length ? "The selected clips cover the whole source." :
+    !visible.length ? "No motion cues found. Show all gaps to check the remaining footage." :
+    "Motion cues highlight places to check.";
+  $("gap-tools").hidden = !previewRange?.gap;
+  const list = $("gap-list");
+  list.replaceChildren();
+  if (!$("removed-footage").open) return;
+  for (const gap of visible) {
+    const row = document.createElement("li");
+    const label = `${clipTime(gap.start_frame)} – ${clipTime(gap.end_frame)}`;
+    const button = document.createElement("button"); button.type = "button";
+    button.textContent = `Preview ${label}`;
+    button.setAttribute("aria-pressed", String(!!previewRange?.gap && previewRange.id === gap.id));
+    button.addEventListener("click", () => previewGap(gap).catch(showError));
+    const reason = document.createElement("span");
+    reason.textContent = gap.reasons.map(key => gapReasons[key]).join(" · ") || "No motion cue";
+    row.append(button, reason); list.append(row);
+  }
+}
+async function previewGap(gap) {
+  if (!validClipDraft()) return;
+  stopPlaying(); clearError();
+  previewRange = {...gap, gap: true};
+  for (const [id, value] of [["gap-in", gap.start_frame], ["gap-out", gap.end_frame - 1]]) {
+    const input = $(id);
+    input.min = gap.start_frame; input.max = gap.end_frame - 1; input.value = value;
+  }
+  renderClips();
+  $("play").focus({preventScroll: true});
+  await showFrame(gap.jump_frame);
+}
+function markGapFrame(id) {
+  if (!previewRange?.gap) return;
+  if (frame < previewRange.start_frame || frame >= previewRange.end_frame) {
+    throw new Error("Move the playhead inside the removed gap before marking a boundary.");
+  }
+  $(id).value = frame;
+}
+async function restoreGap() {
+  if (!previewRange?.gap || !validClipDraft()) return;
+  const start = $("gap-in").valueAsNumber, last = $("gap-out").valueAsNumber;
+  if (!Number.isInteger(start) || !Number.isInteger(last) || start > last ||
+      start < previewRange.start_frame || last >= previewRange.end_frame) {
+    throw new Error("Choose a start and last frame inside this gap, with start before or equal to end.");
+  }
+  if (clipDraft.length >= 500) throw new Error("This run already has the maximum of 500 clips.");
+  stopPlaying(); clearError();
+  const id = Math.max(0, ...clipDraft.map(clip => clip.id)) + 1;
+  const clip = {id, start_frame: start, end_frame: last + 1, selected: true, reviewed: false,
+    source: "restored_gap", review_flags: [{code: "restored_gap", boundary: "clip", message: "Restored from removed footage", frame: start}]};
+  clipDraft.push(clip); clipDraft.sort((a, b) => a.start_frame - b.start_frame || a.id - b.id);
+  previewRange = null;
+  draftChanged();
+  await selectClip(id);
+}
 function renderEvaluation() {
   const metrics = currentJob?.evaluation;
   $("evaluation").hidden = !metrics;
@@ -275,7 +352,7 @@ function renderEvaluation() {
     const result = !reviewDirty && metrics.point_results?.[index];
     const outcome = {whole: "Fully kept", partial_or_split: "Cut or split", missed: "Missed"};
     range.textContent = `${clipTime(point.start_frame)} – ${clipTime(point.end_frame)}${result ? ` · ${outcome[result.status]}` : ""}`;
-    range.addEventListener("click", () => { stopPlaying(); previewRange = null; showFrame(point.start_frame).catch(showError); });
+    range.addEventListener("click", () => { stopPlaying(); previewRange = null; renderClips(); showFrame(point.start_frame).catch(showError); });
     const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "Remove";
     remove.setAttribute("aria-label", `Remove marked point ${index + 1}`);
     remove.addEventListener("click", () => { reference.points.splice(index, 1); reference.complete = false; draftChanged(); renderEvaluation(); });
@@ -294,7 +371,8 @@ function renderClips() {
   $("clip-table").hidden = !visible.length;
   $("clips-empty").hidden = !!visible.length;
   $("clips-empty").textContent = ready ? flaggedOnly ? "No flagged clips left to review." : "No clips found. Adjust the threshold in Settings or add a clip." : video ? "Select Find clips to start." : "No clips yet.";
-  $("clip-range").textContent = previewRange ? `Clip ${previewRange.id} · ${clipTime(previewRange.start_frame)} – ${clipTime(previewRange.end_frame)}` : `Full source${activeClipId ? ` · selected clip ${activeClipId}` : ""}`;
+  renderGaps();
+  $("clip-range").textContent = previewRange ? `${previewRange.gap ? "Removed footage" : `Clip ${previewRange.id}`} · ${clipTime(previewRange.start_frame)} – ${clipTime(previewRange.end_frame)}` : `Full source${activeClipId ? ` · selected clip ${activeClipId}` : ""}`;
   $("clip-rows").replaceChildren();
   visible.forEach(clip => {
     const row = document.createElement("tr"); row.classList.toggle("skipped", !clip.selected);
@@ -357,6 +435,7 @@ function draftChanged() {
   $("clip-count").textContent = `${clipDraft.length} · ${clipDraft.filter(c => c.selected).length} kept`;
   $("review-status").textContent = `${clipDraft.filter(Review.needsReview).length} need review · unsaved`;
   $("evaluation-note").textContent = "Save to refresh the metrics.";
+  renderGaps();
   controls();
 }
 async function selectClip(ident, flagged = false) {
@@ -418,7 +497,8 @@ async function saveClipReview(exportSelected = false) {
   try {
     currentJob = await api(`/api/jobs/${currentJob.id}/clips${exportSelected ? "/export" : ""}`, {
       revision: currentJob.clips_revision,
-      clips: clipDraft.map(({id, start_frame, end_frame, selected, reviewed}) => ({id, start_frame, end_frame, selected, reviewed: !!reviewed})),
+      clips: clipDraft.map(({id, start_frame, end_frame, selected, reviewed, source}) =>
+        ({id, start_frame, end_frame, selected, reviewed: !!reviewed, restored: source === "restored_gap"})),
       reference
     });
     if (exportSelected) {
@@ -453,7 +533,12 @@ on("video-file", "change", event => upload(event.target.files[0]));
 on("review-filter", "change", () => { stopPlaying(); renderClips(); });
 on("previous-flag", "click", () => navigateClips(-1, true));
 on("next-flag", "click", () => navigateClips(1, true));
-on("full-source", "click", () => { stopPlaying(); previewRange = null; $("clip-range").textContent = "Full source"; });
+on("full-source", "click", () => { stopPlaying(); previewRange = null; renderClips(); });
+on("removed-footage", "toggle", () => { renderGaps(); controls(); });
+on("all-gaps", "change", () => { renderGaps(); controls(); });
+on("mark-gap-in", "click", () => markGapFrame("gap-in"));
+on("mark-gap-out", "click", () => markGapFrame("gap-out"));
+on("restore-gap", "click", restoreGap);
 on("add-clip", "click", () => {
   const total = currentJob.summary.frames;
   clipDraft.push({id: Math.max(0, ...clipDraft.map(c => c.id)) + 1,
@@ -502,9 +587,10 @@ document.addEventListener("keydown", event => {
     "back-ten": () => stepReview(-10), "forward-ten": () => stepReview(10),
     "next-clip": () => navigateClips(1), "previous-clip": () => navigateClips(-1),
     "next-flag": () => navigateClips(1, true), "previous-flag": () => navigateClips(-1, true),
-    "set-in": () => editBoundary(activeClipId, "start"), "set-out": () => editBoundary(activeClipId, "end"),
-    "reviewed": () => markReviewed(activeClipId),
-    "keep": () => { const clip = clipDraft.find(c => c.id === activeClipId); if (clip) return changeKeep(clip.id, !clip.selected); },
+    "set-in": () => previewRange?.gap ? markGapFrame("gap-in") : editBoundary(activeClipId, "start"),
+    "set-out": () => previewRange?.gap ? markGapFrame("gap-out") : editBoundary(activeClipId, "end"),
+    "reviewed": () => { if (!previewRange?.gap) return markReviewed(activeClipId); },
+    "keep": () => { const clip = clipDraft.find(c => c.id === activeClipId); if (!previewRange?.gap && clip) return changeKeep(clip.id, !clip.selected); },
     "save": () => saveClipReview(false)
   };
   try { Promise.resolve(actions[action]()).catch(showError); } catch (error) { showError(error); }

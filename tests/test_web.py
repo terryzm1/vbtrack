@@ -169,6 +169,16 @@ class WebTests(unittest.TestCase):
         saved = json.loads(body)
         self.assertEqual(saved["evaluation"]["whole_points"], 1)
         self.assertEqual(saved["evaluation"]["missed_points"], 1)
+        self.assertTrue(result["gap_evidence"])
+        restored = {"id": 101, "start_frame": 10, "end_frame": 12, "selected": True, "restored": True}
+        _, body, _ = self.request(f"/api/jobs/{ident}/clips", {
+            "revision": saved["clips_revision"], "clips": clips + [restored]})
+        recovered = json.loads(body)
+        self.assertEqual(recovered["evaluation"]["whole_points"], 2)
+        self.assertEqual(recovered["evaluation"]["missed_points"], 0)
+        self.assertEqual(recovered["clips"][-1]["source"], "restored_gap")
+        self.assertEqual(recovered["clips"][-1]["review_flags"][0]["code"], "restored_gap")
+        self.assertEqual(recovered["gap_evidence"], result["gap_evidence"])
         _, body, _ = self.request("/api/jobs", request)
         rerun = self.wait_job(json.loads(body)["id"])
         self.assertEqual(rerun["reference"], reference)

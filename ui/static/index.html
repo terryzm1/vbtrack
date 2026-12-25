@@ -45,6 +45,23 @@
           <div class="clip-table-wrap"><table id="clip-table" hidden><thead><tr><th>Keep</th><th>Clip</th><th>In (frame)</th><th>Out (excl.)</th><th>Original flags</th><th>Review</th></tr></thead><tbody id="clip-rows"></tbody></table></div>
           <div class="clip-footer"><span id="clip-note">Silent MP4</span><div id="clip-downloads"></div><div id="downloads" class="button-row" hidden></div></div>
         </section>
+        <details id="removed-footage" class="evaluation" hidden>
+          <summary>Review removed footage <span id="gap-count" class="muted"></span></summary>
+          <div class="gap-review">
+            <div class="gap-toolbar">
+              <label class="check"><input id="all-gaps" type="checkbox"> Show all gaps</label>
+              <span id="gap-status" class="muted" role="status"></span>
+            </div>
+            <ul id="gap-list" class="gap-list" aria-label="Removed footage gaps"></ul>
+            <div id="gap-tools" class="evaluation-tools" hidden>
+              <label>Restore start frame<input id="gap-in" type="number" step="1"></label>
+              <button id="mark-gap-in" type="button">Use current start</button>
+              <label>Restore end frame (incl.)<input id="gap-out" type="number" step="1"></label>
+              <button id="mark-gap-out" type="button">Use current end</button>
+              <button id="restore-gap" class="primary" type="button">Restore as clip</button>
+            </div>
+          </div>
+        </details>
         <details id="evaluation" class="evaluation" hidden>
           <summary>Evaluation</summary>
           <div class="evaluation-body">

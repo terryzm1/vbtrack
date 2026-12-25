@@ -2,6 +2,21 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const review = require('../ui/static/review.js');
 
+test('gap review uses the union of selected clips and updates after restoring a range', () => {
+  const clips = [{start_frame:10, end_frame:40, selected:true}, {start_frame:30, end_frame:50, selected:true},
+    {start_frame:60, end_frame:70, selected:false}, {start_frame:85, end_frame:100, selected:true}];
+  const cues = [{start_frame:65, end_frame:72, reason:'near_threshold'}, {start_frame:88, end_frame:90, reason:'activity'}];
+  const gaps = review.removedGaps(clips, 100, cues, 10);
+  assert.deepEqual(gaps.map(gap => [gap.start_frame, gap.end_frame]), [[0,10], [50,85]]);
+  assert.deepEqual(gaps[1].reasons, ['near_threshold']);
+  assert.equal(gaps[1].jump_frame, 55);
+  clips.push({start_frame:64, end_frame:74, selected:true});
+  const updated = review.removedGaps(clips, 100, cues, 10);
+  assert.deepEqual(updated.map(gap => [gap.start_frame, gap.end_frame]), [[0,10], [50,64], [74,85]]);
+  assert.ok(updated.every(gap => !gap.reasons.length));
+  assert.equal(review.removedGaps([], 100, [], 10)[0].end_frame, 100);
+});
+
 test('navigation cycles through unresolved flags without treating reviewed flags as pending', () => {
   const clips = [{id:1, review_flags:[]}, {id:2, review_flags:[{}], reviewed:false},
     {id:3, review_flags:[{}], reviewed:true}, {id:4, review_flags:[{}], reviewed:false}];

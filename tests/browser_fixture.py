@@ -1,6 +1,8 @@
-"""Temporary local app with a synthetic source ready for court selection."""
+"""Temporary local app with a source ready for court selection."""
 
+import argparse
 import json
+from pathlib import Path
 import threading
 
 import cv2
@@ -9,9 +11,7 @@ import numpy as np
 from tests.test_web import WebTests
 
 
-def main():
-    WebTests.setUpClass()
-    video = WebTests.root / "court-motion-fixture.avi"
+def synthetic_source(video):
     writer = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"MJPG"), 20, (480, 270))
     if not writer.isOpened():
         raise RuntimeError("Cannot write the court motion fixture")
@@ -24,6 +24,17 @@ def main():
                 cv2.rectangle(frame, (x + shift, y), (x + shift + 58, y + 62), (210, 210, 210), -1)
         writer.write(frame)
     writer.release()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--video", type=Path, help="Preview an existing local source instead of generating one")
+    args = parser.parse_args()
+    WebTests.setUpClass()
+    video = args.video
+    if video is None:
+        video = WebTests.root / "court-motion-fixture.avi"
+        synthetic_source(video)
     info = WebTests.state.register_video(video, video.name)
     bootstrap = (
         "<script>video=" + json.dumps(info) + ";"

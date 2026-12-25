@@ -147,6 +147,7 @@ class AppState:
                     "progress": dict(job.progress), "error": job.error, "summary": job.summary,
                     "clips": [dict(clip) for clip in job.manifest["clips"]] if job.manifest else [],
                     "clips_revision": job.manifest["revision"] if job.manifest else 0,
+                    "gap_evidence": job.manifest.get("gap_evidence", []) if job.manifest else [],
                     "reference": job.manifest["reference"] if job.manifest else None,
                     "evaluation": job.manifest["evaluation"] if job.manifest else None,
                     "review_remaining": sum(bool(c.get("review_flags")) and not c.get("reviewed", False)
@@ -174,11 +175,13 @@ class AppState:
             originals.update({clip["id"]: clip for clip in job.manifest["clips"]})
             for clip in clips:
                 original = originals.get(clip["id"])
+                restored = clip.pop("restored", False)
                 clip["review_flags"] = original.get("review_flags", []) if original else [
-                    {"code": "manual_clip", "boundary": "clip", "message": "Manual clip; check its boundaries",
+                    {"code": "restored_gap" if restored else "manual_clip", "boundary": "clip",
+                     "message": "Restored from removed footage" if restored else "Manual clip; check its boundaries",
                      "frame": clip["start_frame"]}]
                 clip["needs_review"] = bool(clip["review_flags"]) and not clip["reviewed"]
-                clip["source"] = original.get("source", "motion") if original else "manual"
+                clip["source"] = original.get("source", "motion") if original else "restored_gap" if restored else "manual"
             if exporting and not any(clip["selected"] for clip in clips):
                 raise ValueError("Select at least one clip to export")
             reference = validate_reference(data.get("reference", job.manifest["reference"]), job.summary["frames"])
