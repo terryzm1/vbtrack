@@ -17,33 +17,39 @@
   <main id="review">
       <div id="error" class="error" role="alert" hidden></div>
       <div id="activity" class="activity" aria-live="polite" hidden><div><strong id="activity-label">Processing</strong><span id="activity-count"></span></div><progress id="progress" max="100"></progress></div>
-    <div class="monitor">
-        <div class="card preview-card">
-          <div class="card-heading"><h2 id="filename" class="file-label">Preview</h2><span id="frame-status" class="muted">No source</span></div>
+    <div class="workspace">
+        <section class="preview-card" aria-labelledby="filename">
+          <header class="panel-heading"><h2 id="filename">Preview</h2><span id="frame-status" class="muted">No source</span></header>
           <div class="preview-surface" id="preview-surface"><canvas id="preview" aria-label="Video frame preview. Select court to mark four corners." hidden></canvas><div id="empty-preview">Import a video to begin</div></div>
           <div id="court-tools" class="court-tools" hidden>
             <strong id="corner-prompt" role="status">Click the near-left corner</strong>
             <button id="reset-corners">Reset</button><button id="save-court" class="primary" disabled>Use court</button><button id="cancel-court">Cancel</button>
           </div>
           <div class="playback"><button id="play" class="secondary" disabled>Play</button><button id="previous" class="icon-button" aria-label="Previous frame" disabled>←</button><input id="seek" type="range" min="0" max="0" value="0" aria-label="Video position" disabled><button id="next" class="icon-button" aria-label="Next frame" disabled>→</button><label class="frame-input">Frame <input id="frame-index" type="number" min="0" value="0" aria-label="Frame number" disabled></label><button id="go-frame" class="secondary" disabled>Go</button></div>
-        </div>
-        <div class="metadata"><span id="meta-resolution">Resolution —</span><span id="meta-fps">Frame rate —</span><span id="meta-duration">Duration —</span><span id="meta-frames">Frames —</span></div>
-        <section class="clip-panel" aria-label="Rally clip review">
-          <div class="clip-toolbar">
-            <h2>Clips <span id="clip-count" class="muted"></span></h2>
+          <div class="metadata"><span id="meta-resolution">Resolution —</span><span id="meta-fps">Frame rate —</span><span id="meta-duration">Duration —</span><span id="meta-frames">Frames —</span></div>
+        </section>
+        <div class="review-panels">
+        <section class="clip-panel" aria-labelledby="clips-heading">
+          <header class="panel-heading clip-toolbar">
+            <h2 id="clips-heading">Clips <span id="clip-count" class="muted"></span></h2>
+            <span class="toolbar-spacer"></span>
             <select id="review-filter" aria-label="Filter clips"><option value="all">All clips</option><option value="flagged">Needs review</option></select>
             <button id="previous-flag" aria-label="Previous flagged clip" title="Previous flagged clip" disabled>‹</button>
             <button id="next-flag" aria-label="Next flagged clip" title="Next flagged clip" disabled>›</button>
-            <span class="toolbar-spacer"></span>
-            <button id="full-source" type="button" disabled>Full source</button>
-            <button id="add-clip" disabled>Add clip</button>
-            <button id="save-clips" disabled>Save</button>
-            <button id="export-clips" class="primary" disabled>Export selected</button>
-          </div>
+          </header>
           <div class="clip-status"><span id="clip-range">Full source</span><span id="review-status" role="status" aria-live="polite"></span></div>
           <p id="clips-empty" class="hint">Run Find clips to propose intervals.</p>
           <div class="clip-table-wrap"><table id="clip-table" hidden><thead><tr><th>Keep</th><th>Clip</th><th>In (frame)</th><th>Out (excl.)</th><th>Original flags</th><th>Review</th></tr></thead><tbody id="clip-rows"></tbody></table></div>
-          <div class="clip-footer"><span id="clip-note">Silent MP4</span><div id="clip-downloads"></div><div id="downloads" class="button-row" hidden></div></div>
+          <footer class="clip-footer">
+            <div class="clip-footer-actions">
+              <button id="full-source" type="button" disabled>Full source</button>
+              <button id="add-clip" disabled>Add clip</button>
+              <span class="toolbar-spacer"></span>
+              <button id="save-clips" disabled>Save</button>
+              <button id="export-clips" class="primary" disabled>Export selected</button>
+            </div>
+            <span id="clip-note">Silent MP4</span><div id="clip-downloads"></div><div id="downloads" class="button-row" hidden></div>
+          </footer>
         </section>
         <details id="removed-footage" class="evaluation" hidden>
           <summary>Review removed footage <span id="gap-count" class="muted"></span></summary>
@@ -81,6 +87,7 @@
             </div>
           </div>
         </details>
+        </div>
     </div>
   </main>
   <dialog id="settings" aria-labelledby="settings-title">
